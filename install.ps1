@@ -31,5 +31,16 @@ $link.WorkingDirectory = $dir
 $link.Save()
 $matching = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -and $_.CommandLine.Contains($script) }
 foreach ($process in $matching) { Stop-Process -Id $process.ProcessId -ErrorAction Stop }
-Start-Process $pythonw -ArgumentList ('"' + $script + '" listen') -WorkingDirectory $dir
+$status = Join-Path $env:APPDATA 'telegram-screenshot\startup-status.txt'
+if (Test-Path $status) { Remove-Item $status }
+$running = Start-Process $pythonw -ArgumentList ('"' + $script + '" listen') -WorkingDirectory $dir -PassThru
+$deadline = (Get-Date).AddSeconds(10)
+while (-not (Test-Path $status) -and (Get-Date) -lt $deadline) {
+    Start-Sleep -Milliseconds 200
+    $running.Refresh()
+    if ($running.HasExited) { throw 'Program exited before registering the hotkey.' }
+}
+if (-not (Test-Path $status)) { throw 'Program did not register the hotkey in time.' }
+$result = (Get-Content $status -Raw).Trim()
+if ($result -ne 'READY') { throw $result }
 Write-Host 'Started. Hotkey: Ctrl + Alt + F8'

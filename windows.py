@@ -135,9 +135,13 @@ def safe_send():
 def windows_listener():
     from ctypes import wintypes
     user32 = ctypes.windll.user32
+    BASE.mkdir(parents=True, exist_ok=True)
+    status = BASE / 'startup-status.txt'
     if not user32.RegisterHotKey(None, 1, 1 | 2 | 16384, 119):
-        raise RuntimeError('Ctrl+Alt+F8 занято. Закройте конфликтующую программу или измените сочетание в исходнике.')
-    print('Работает: Ctrl+Alt+F8. Для остановки закройте процесс.')
+        status.write_text('Hotkey Ctrl+Alt+F8 is unavailable', encoding='utf-8')
+        raise RuntimeError('Ctrl+Alt+F8 is unavailable')
+    status.write_text('READY', encoding='utf-8')
+    print('Running: Ctrl+Alt+F8')
     try:
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
