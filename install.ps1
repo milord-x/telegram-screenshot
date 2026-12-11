@@ -6,8 +6,20 @@ Invoke-WebRequest 'https://raw.githubusercontent.com/milord-x/telegram-screensho
 $python = Join-Path $dir 'v\Scripts\python.exe'
 $pythonw = Join-Path $dir 'v\Scripts\pythonw.exe'
 if (-not (Test-Path $python)) {
-    & py -m venv (Join-Path $dir 'v')
-    if ($LASTEXITCODE -ne 0) { throw 'Python venv failed' }
+    $launcher = Get-Command py -ErrorAction SilentlyContinue
+    if ($launcher) {
+        & $launcher.Source -m venv (Join-Path $dir 'v')
+    } else {
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'Python and Windows Package Manager are not available.' }
+        Write-Host 'Installing Python...'
+        & winget install --id Python.Python.3.14 --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+        if ($LASTEXITCODE -ne 0) { throw 'Python installation failed.' }
+        $root = Join-Path $env:LOCALAPPDATA 'Programs\Python'
+        $runtime = Get-ChildItem $root -Directory -Filter 'Python314*' | ForEach-Object { Join-Path $_.FullName 'python.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $runtime) { throw 'Installed Python was not found.' }
+        & $runtime -m venv (Join-Path $dir 'v')
+    }
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $python)) { throw 'Python venv failed.' }
 }
 & $python -m pip install --quiet Pillow
 if ($LASTEXITCODE -ne 0) { throw 'Pillow installation failed' }
