@@ -33,7 +33,7 @@ def api(token, method, values=None, image=None):
         chunks = []
         for k, v in (values or {}).items():
             chunks.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
-        chunks.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="screenshot.png"\r\nContent-Type: image/png\r\n\r\n'.encode(), image, f'\r\n--{boundary}--\r\n'.encode()])
+        chunks.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="screenshot"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode(), image, f'\r\n--{boundary}--\r\n'.encode()])
         body = b''.join(chunks)
         content_type = 'multipart/form-data; boundary=' + boundary
     req = urllib.request.Request(url, data=body, headers={'Content-Type': content_type})
@@ -102,7 +102,11 @@ def add(chat_id):
 def capture():
     from PIL import ImageGrab
     data = io.BytesIO()
-    ImageGrab.grab(all_screens=False).save(data, format='PNG')
+    image = ImageGrab.grab(all_screens=False)
+    image.save(data, format='PNG', optimize=True)
+    if data.tell() > 9_500_000:
+        data = io.BytesIO()
+        image.convert('RGB').save(data, format='JPEG', quality=90)
     return data.getvalue()
 
 def send():
@@ -131,9 +135,9 @@ def safe_send():
 def windows_listener():
     from ctypes import wintypes
     user32 = ctypes.windll.user32
-    if not user32.RegisterHotKey(None, 1, 1 | 2 | 4 | 16384, ord('I')):
-        raise RuntimeError('Ctrl+Alt+Shift+I занято. Закройте конфликтующую программу или измените сочетание в исходнике.')
-    print('Работает: Ctrl+Alt+Shift+I. Для остановки закройте процесс.')
+    if not user32.RegisterHotKey(None, 1, 1 | 2 | 16384, 119):
+        raise RuntimeError('Ctrl+Alt+F8 занято. Закройте конфликтующую программу или измените сочетание в исходнике.')
+    print('Работает: Ctrl+Alt+F8. Для остановки закройте процесс.')
     try:
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
